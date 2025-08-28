@@ -4,85 +4,78 @@ require_once('include/config.php');
 
 if(isset($_POST['submit']))
 { 
-$fname=$_POST['fname'];
-$lname=$_POST['lname'];
-$mobile=$_POST['mobile'];
-$email=$_POST['email'];
-$state=$_POST['state'];
-$city=$_POST['city'];
-$Password=$_POST['password'];
-$pass=md5($Password);
-$RepeatPassword = $_POST['RepeatPassword'];
+	$fname = trim($_POST['fname'] ?? '');
+	$lname = trim($_POST['lname'] ?? '');
+	$mobile = trim($_POST['mobile'] ?? '');
+	$email = trim($_POST['email'] ?? '');
+	$state = trim($_POST['state'] ?? '');
+	$city = trim($_POST['city'] ?? '');
+	$Password = $_POST['password'] ?? '';
+	$RepeatPassword = $_POST['RepeatPassword'] ?? '';
+	$pass = md5($Password);
 
-// Email id Already Exit
+	$errors = [];
 
-$usermatch=$dbh->prepare("SELECT mobile,email FROM tbluser WHERE (email=:usreml || mobile=:mblenmbr)");
-$usermatch->execute(array(':usreml'=>$email,':mblenmbr'=>$mobile)); 
-while($row=$usermatch->fetch(PDO::FETCH_ASSOC))
-{
-$usrdbeml= $row['email'];
-$usrdbmble=$row['mobile'];
+	if($fname === '') {
+		$errors['fname'] = 'Please enter First Name';
+	}
+	if($mobile === '') {
+		$errors['mobile'] = 'Please enter Mobile Number';
+	} elseif(!preg_match('/^[0-9]{10}$/', $mobile)) {
+		$errors['mobile'] = 'Mobile number must be 10 digits';
+	}
+	if($email === '') {
+		$errors['email'] = 'Please enter Email';
+	} elseif(!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+		$errors['email'] = 'Please enter a valid Email address';
+	}
+	if($state === '') {
+		$errors['state'] = 'Please enter State';
+	}
+	if($city === '') {
+		$errors['city'] = 'Please enter City';
+	}
+	if($Password === '' || $RepeatPassword === '') {
+		$errors['password'] = 'Password and Confirm Password cannot be empty';
+	} elseif($Password !== $RepeatPassword) {
+		$errors['password'] = 'Password and Confirm Password do not match';
+	} elseif(!preg_match('/(?=.*\\d)(?=.*[a-z])(?=.*[A-Z]).{6,}/', $Password)) {
+		$errors['password'] = 'Password must be at least 6 characters and include upper, lower and a number';
+	}
+
+	$usermatch = $dbh->prepare("SELECT mobile,email FROM tbluser WHERE (email=:usreml OR mobile=:mblenmbr)");
+	$usermatch->execute(array(':usreml'=>$email,':mblenmbr'=>$mobile)); 
+	$row = $usermatch->fetch(PDO::FETCH_ASSOC);
+	if($row) {
+		if($email === $row['email']) $errors['email'] = 'Email already exists';
+		if($mobile === $row['mobile']) $errors['mobile'] = 'Mobile number already exists';
+	}
+
+	if(empty($errors)){
+		$sql = "INSERT INTO tbluser (fname,lname,email,mobile,state,city,password) Values(:fname,:lname,:email,:mobile,:state,:city,:Password)";
+		$query = $dbh -> prepare($sql);
+		$query->bindParam(':fname',$fname,PDO::PARAM_STR);
+		$query->bindParam(':lname',$lname,PDO::PARAM_STR);
+		$query->bindParam(':email',$email,PDO::PARAM_STR);
+		$query->bindParam(':mobile',$mobile,PDO::PARAM_STR);
+		$query->bindParam(':state',$state,PDO::PARAM_STR);
+		$query->bindParam(':city',$city,PDO::PARAM_STR);
+		$query->bindParam(':Password',$pass,PDO::PARAM_STR);
+		$query -> execute();
+		$lastInsertId = $dbh->lastInsertId();
+		if($lastInsertId>0)
+		{
+			echo "<script>alert('Registration successful. Please login');</script>";
+			echo "<script> window.location.href='login.php';</script>";
+			exit;
+		}
+		else 
+		{
+			$errors['general'] = 'Registration not successful';
+		}
+	}
+
 }
-
-
-if(empty($fname))
-{
-  $nameerror="Please Enter First Name";
-}
-
- else if(empty($mobile))
- {
- $mobileerror="Please Enter Mobile No";
- }
-
- else if(empty($email))
- {
- $emailerror="Please Enter Email";
- }
-
-else if($email==$usrdbeml || $mobile==$usrdbmble)
- {
-  $error="Email Id or Mobile Number Already Exists!";
- }
-  else if($Password=="" || $RepeatPassword=="")
- {
-    
-   $error="Password And Confirm Password Not Empty!";
- 
- }
- else if($_POST['password'] != $_POST['RepeatPassword'])
- {
-  
-   $error="Password And Confirm Password Not Matched";
- }
-
- 
-else{
-$sql="INSERT INTO tbluser (fname,lname,email,mobile,state,city,password) Values(:fname,:lname,:email,:mobile,:state,:city,:Password)";
-
-$query = $dbh -> prepare($sql);
-$query->bindParam(':fname',$fname,PDO::PARAM_STR);
-$query->bindParam(':lname',$lname,PDO::PARAM_STR);
-$query->bindParam(':email',$email,PDO::PARAM_STR);
-$query->bindParam(':mobile',$mobile,PDO::PARAM_STR);
-$query->bindParam(':state',$state,PDO::PARAM_STR);
-$query->bindParam(':city',$city,PDO::PARAM_STR);
-$query->bindParam(':Password',$pass,PDO::PARAM_STR);
-
-$query -> execute();
-$lastInsertId = $dbh->lastInsertId();
-if($lastInsertId>0)
-{
-echo "<script>alert('Registration successfull. Please login');</script>";
-echo "<script> window.location.href='login.php';</script>";
-}
-else 
-{
-$error ="Registration Not successfully";
- }
-}
- }
- 
  ?>
 <!DOCTYPE html>
 <html lang="zxx">

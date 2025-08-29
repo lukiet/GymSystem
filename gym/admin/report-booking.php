@@ -56,10 +56,48 @@ if (strlen($_SESSION['adminid']==0)) {
       </div>
       </div>
       <?php 
-if(Isset($_POST['Submit'])){?>
-<?php
- $fdate=$_POST['fdate'];
- $tdate=$_POST['todate'];
+$params = [];
+if(isset($_POST['Submit'])){
+  $fdate = $_POST['fdate'];
+  $tdate = $_POST['todate'];
+  $sql = "SELECT t1.id as bookingid,t3.fname as Name, t3.email as email,t1.booking_date as bookingdate,t2.titlename as title,t2.PackageDuratiobn as PackageDuratiobn,
+t2.Price as Price,t2.Description as Description,t4.category_name as category_name,t5.PackageName as PackageName FROM tblbooking as t1
+ join tbladdpackage as t2
+on t1.package_id =t2.id
+join tbluser as t3
+on t1.userid=t3.id
+join tblcategory as t4
+on t2.category=t4.id
+join tblpackage as t5
+on t2.PackageType=t5.id
+where date(booking_date) between :fdate and :tdate
+ORDER BY t1.booking_date DESC";
+  $params = [':fdate'=>$fdate, ':tdate'=>$tdate];
+  $usePagination = false;
+} else {
+  $usePagination = true;
+  $per_page = 20;
+  $page = isset($_GET['page']) && (int)$_GET['page'] > 0 ? (int)$_GET['page'] : 1;
+  $offset = ($page - 1) * $per_page;
+  // total count for pagination
+  $countSql = "SELECT COUNT(*) FROM tblbooking";
+  $countStmt = $dbh->prepare($countSql);
+  $countStmt->execute();
+  $total = (int)$countStmt->fetchColumn();
+
+  $sql = "SELECT t1.id as bookingid,t3.fname as Name, t3.email as email,t1.booking_date as bookingdate,t2.titlename as title,t2.PackageDuratiobn as PackageDuratiobn,
+t2.Price as Price,t2.Description as Description,t4.category_name as category_name,t5.PackageName as PackageName FROM tblbooking as t1
+ join tbladdpackage as t2
+on t1.package_id =t2.id
+join tbluser as t3
+on t1.userid=t3.id
+join tblcategory as t4
+on t2.category=t4.id
+join tblpackage as t5
+on t2.PackageType=t5.id
+ORDER BY t1.booking_date DESC LIMIT :limit OFFSET :offset";
+  $params = [':limit' => $per_page, ':offset' => $offset];
+}
 ?>
        <div class="row">
         <div class="col-md-12">
@@ -84,20 +122,13 @@ if(Isset($_POST['Submit'])){?>
                   </tr>
                 </thead>
                   <?php
-                  $sql="SELECT t1.id as bookingid,t3.fname as Name, t3.email as email,t1.booking_date as bookingdate,t2.titlename as title,t2.PackageDuratiobn as PackageDuratiobn,
-t2.Price as Price,t2.Description as Description,t4.category_name as category_name,t5.PackageName as PackageName FROM tblbooking as t1
- join tbladdpackage as t2
-on t1.package_id =t2.id
-join tbluser as t3
-on t1.userid=t3.id
-join tblcategory as t4
-on t2.category=t4.id
-join tblpackage as t5
-on t2.PackageType=t5.id
-where date(booking_date) between :fdate and :tdate";
                   $query= $dbh->prepare($sql);
-                  $query->bindParam(':fdate',$fdate, PDO::PARAM_STR);
-                  $query->bindParam(':tdate',$tdate, PDO::PARAM_STR);
+                  if(!empty($params)){
+                    foreach($params as $k=>$v) {
+                      if(in_array($k, [':limit', ':offset'])) $query->bindValue($k, (int)$v, PDO::PARAM_INT);
+                      else $query->bindValue($k,$v);
+                    }
+                  }
                   $query-> execute();
                   $results = $query -> fetchAll(PDO::FETCH_OBJ);
                   $cnt=1;
@@ -126,11 +157,25 @@ where date(booking_date) between :fdate and :tdate";
               
                 </tbody>
               </table>
+                <?php if(!empty($usePagination) && $usePagination === true): ?>
+                  <nav aria-label="Page navigation">
+                    <ul class="pagination">
+                      <?php
+                        $last = (int) ceil($total / $per_page);
+                        $prev = max(1, $page - 1);
+                        $next = min($last, $page + 1);
+                      ?>
+                      <li class="page-item <?php echo $page<=1? 'disabled':''?>"><a class="page-link" href="?page=<?php echo $prev; ?>">&laquo; Prev</a></li>
+                      <li class="page-item disabled"><span class="page-link">Page <?php echo $page;?> of <?php echo $last;?></span></li>
+                      <li class="page-item <?php echo $page>=$last? 'disabled':''?>"><a class="page-link" href="?page=<?php echo $next; ?>">Next &raquo;</a></li>
+                    </ul>
+                  </nav>
+                <?php endif; ?>
             </div>
           </div>
         </div>
       </div>
-      <?php }?>
+      
     </main>
     <!-- Essential javascripts for application to work-->
      <script src="js/jquery-3.2.1.min.js"></script>

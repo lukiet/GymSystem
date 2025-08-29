@@ -56,11 +56,28 @@ if (strlen($_SESSION['adminid']==0)) {
         </div>
       </div>
       </div>
-      <?php 
-if(Isset($_POST['Submit'])){?>
-<?php
- $fdate=$_POST['fdate'];
- $tdate=$_POST['todate'];
+      <?php
+// if form submitted use date range, otherwise use server-side pagination
+$params = [];
+if(isset($_POST['Submit'])){
+  $fdate = $_POST['fdate'];
+  $tdate = $_POST['todate'];
+  $sql = "SELECT id, fname, lname, email, mobile, password, state, city, address, create_date from tbluser where date(create_date) between :fdate and :tdate ORDER BY create_date DESC";
+  $params = [':fdate'=>$fdate, ':tdate'=>$tdate];
+  $usePagination = false;
+} else {
+  // server-side pagination
+  $usePagination = true;
+  $per_page = 20;
+  $page = isset($_GET['page']) && (int)$_GET['page'] > 0 ? (int)$_GET['page'] : 1;
+  $offset = ($page - 1) * $per_page;
+  // total count for pagination
+  $countStmt = $dbh->prepare("SELECT COUNT(*) FROM tbluser");
+  $countStmt->execute();
+  $total = (int)$countStmt->fetchColumn();
+  $sql = "SELECT id, fname, lname, email, mobile, password, state, city, address, create_date from tbluser ORDER BY create_date DESC LIMIT :limit OFFSET :offset";
+  $params = [':limit' => $per_page, ':offset' => $offset];
+}
 ?>
        <div class="row">
         <div class="col-md-12">
@@ -81,11 +98,14 @@ if(Isset($_POST['Submit'])){?>
                   </tr>
                 </thead>
                   <?php
-                  $sql="SELECT id, fname, lname, email, mobile, password, state, city, address, create_date from tbluser
-where date(create_date) between :fdate and :tdate";
                   $query= $dbh->prepare($sql);
-                  $query->bindParam(':fdate',$fdate, PDO::PARAM_STR);
-                  $query->bindParam(':tdate',$tdate, PDO::PARAM_STR);
+                  if(!empty($params)){
+                    foreach($params as $k=>$v) {
+                      // bind integers for limit/offset
+                      if(in_array($k, [':limit', ':offset'])) $query->bindValue($k, (int)$v, PDO::PARAM_INT);
+                      else $query->bindValue($k,$v);
+                    }
+                  }
                   $query-> execute();
                   $results = $query -> fetchAll(PDO::FETCH_OBJ);
                   $cnt=1;
@@ -110,11 +130,25 @@ where date(create_date) between :fdate and :tdate";
               
                 </tbody>
               </table>
+                <?php if(!empty($usePagination) && $usePagination === true): ?>
+                  <nav aria-label="Page navigation">
+                    <ul class="pagination">
+                      <?php
+                        $last = (int) ceil($total / $per_page);
+                        $prev = max(1, $page - 1);
+                        $next = min($last, $page + 1);
+                      ?>
+                      <li class="page-item <?php echo $page<=1? 'disabled':''?>"><a class="page-link" href="?page=<?php echo $prev; ?>">&laquo; Prev</a></li>
+                      <li class="page-item disabled"><span class="page-link">Page <?php echo $page;?> of <?php echo $last;?></span></li>
+                      <li class="page-item <?php echo $page>=$last? 'disabled':''?>"><a class="page-link" href="?page=<?php echo $next; ?>">Next &raquo;</a></li>
+                    </ul>
+                  </nav>
+                <?php endif; ?>
             </div>
           </div>
         </div>
       </div>
-      <?php }?>
+      
     </main>
     <!-- Essential javascripts for application to work-->
      <script src="js/jquery-3.2.1.min.js"></script>

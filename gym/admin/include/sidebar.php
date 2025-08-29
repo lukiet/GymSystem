@@ -8,6 +8,12 @@
 <!--             <li><a class="treeview-item" href="widgets.html"><i class="icon fa fa-circle-o"></i> Manage Category</a></li>
  -->          </ul>
         </li>
+        <li class="treeview"><a class="app-menu__item" href="#" data-toggle="treeview"><i class="app-menu__icon fa fa-user"></i><span class="app-menu__label">Trainers</span><i class="treeview-indicator fa fa-angle-right"></i></a>
+          <ul class="treeview-menu">
+            <li><a class="treeview-item" href="add-trainer.php"><i class="icon fa fa-circle-o"></i> Add Trainer</a></li>
+            <li><a class="treeview-item" href="trainers.php"><i class="icon fa fa-circle-o"></i> Manage Trainers</a></li>
+          </ul>
+        </li>
         <li class="treeview"><a class="app-menu__item" href="#" data-toggle="treeview"><i class="app-menu__icon fa fa-laptop"></i><span class="app-menu__label">Package Type</span><i class="treeview-indicator fa fa-angle-right"></i></a>
           <ul class="treeview-menu">
             <li><a class="treeview-item" href="add-package.php"><i class="icon fa fa-circle-o"></i> Add Package</a></li>

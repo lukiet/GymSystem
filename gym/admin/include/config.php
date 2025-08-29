@@ -1,8 +1,8 @@
 <?php 
 // DB credentials.
 define('DB_HOST','localhost');
-define('DB_USER','root');
-define('DB_PASS','');
+define('DB_USER','gymuser');
+define('DB_PASS','MyStrongPass!');
 define('DB_NAME','gymdb');
 // Establish database connection.
 try

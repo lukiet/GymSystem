@@ -6,7 +6,41 @@ if(strlen( $_SESSION["uid"])==0)
 header('location:login.php');
 }
 else{
-$uid=$_SESSION['uid'];
+ $uid=$_SESSION['uid'];
+// Handle payment submission from user
+$success = '';
+$error = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['makePayment'])) {
+  $bookindid = $_POST['bookingid'] ?? '';
+  $paymentType = trim($_POST['paymentType'] ?? '');
+  $amount = trim($_POST['amount'] ?? '');
+  $errors = [];
+  if (empty($paymentType) || !in_array($paymentType, ['Partial Payment', 'Full Payment'])) {
+    $errors[] = 'Select a valid payment type.';
+  }
+  if ($amount === '' || !is_numeric($amount) || (float)$amount <= 0) {
+    $errors[] = 'Enter a valid positive amount.';
+  }
+  if (empty($errors)) {
+    try {
+      $dbh->beginTransaction();
+      $ins = $dbh->prepare("INSERT INTO tblpayment (bookingID,paymentType,payment) VALUES (:bookingID, :paymentType, :payment)");
+      $ins->execute([':bookingID' => $bookindid, ':paymentType' => $paymentType, ':payment' => $amount]);
+      $upd = $dbh->prepare("UPDATE tblbooking SET paymentType = :paymentType, payment = :payment WHERE id = :id");
+      $upd->execute([':paymentType' => $paymentType, ':payment' => $amount, ':id' => $bookindid]);
+      $dbh->commit();
+      $success = 'Payment recorded successfully.';
+      // avoid resubmission: reload page (PRG)
+      header('Location: ' . $_SERVER['REQUEST_URI']);
+      exit;
+    } catch (Exception $e) {
+      $dbh->rollBack();
+      $error = 'Payment failed: ' . $e->getMessage();
+    }
+  } else {
+    $error = implode(' | ', $errors);
+  }
+}
 ?>
 <!DOCTYPE html>
 <html lang="zxx">
@@ -162,6 +196,33 @@ $gpayment+=$tpayment;
 
                        </table>
                      <?php } ?>
+                       <!-- Payment form for user -->
+                       <div style="margin-top:20px;">
+                         <?php if(!empty($success)): ?>
+                           <div class="succWrap"><?php echo htmlentities($success); ?></div>
+                         <?php endif; ?>
+                         <?php if(!empty($error)): ?>
+                           <div class="errorWrap" id="paymentErrors"><?php echo htmlentities($error); ?></div>
+                         <?php endif; ?>
+                         <form method="post" id="paymentForm" class="row">
+                           <input type="hidden" name="bookingid" value="<?php echo htmlentities($bookindid); ?>">
+                           <div class="form-group col-md-4">
+                             <label>Payment Type</label>
+                             <select name="paymentType" id="paymentType" class="form-control">
+                               <option value="">Select</option>
+                               <option value="Partial Payment">Partial Payment</option>
+                               <option value="Full Payment">Full Payment</option>
+                             </select>
+                           </div>
+                           <div class="form-group col-md-4">
+                             <label>Amount</label>
+                             <input type="text" name="amount" id="amount" class="form-control" placeholder="Amount">
+                           </div>
+                           <div class="form-group col-md-4 align-self-end">
+                             <button type="submit" name="makePayment" class="btn btn-primary">Pay</button>
+                           </div>
+                         </form>
+                       </div>
 				</div>
 			
 			</div>
@@ -186,6 +247,26 @@ $gpayment+=$tpayment;
 	<script src="js/jquery-ui.min.js"></script>
 	<script src="js/jquery.magnific-popup.min.js"></script>
 	<script src="js/main.js"></script>
+  <script>
+  // client-side simultaneous validation for payment form
+  $('#paymentForm').on('submit', function(e){
+    var errors = [];
+    var ptype = $('#paymentType').val();
+    var amount = $('#amount').val().trim();
+    if (!ptype) errors.push('Select a valid payment type.');
+    if (!amount || isNaN(amount) || Number(amount) <= 0) errors.push('Enter a valid positive amount.');
+    if (errors.length) {
+      e.preventDefault();
+      var el = $('#paymentErrors');
+      if (!el.length) {
+        $('<div id="paymentErrors" class="errorWrap"></div>').insertBefore('#paymentForm');
+        el = $('#paymentErrors');
+      }
+      el.text(errors.join(' | '));
+      return false;
+    }
+  });
+  </script>
 
 	</body>
 </html>
